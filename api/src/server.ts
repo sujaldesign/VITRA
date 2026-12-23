@@ -124,7 +124,7 @@ app.post("/api/v1/activity-sessions", async (request, response) => {
 });
 
 app.delete("/api/v1/activity-sessions/:id", async (request, response) => {
-  const { error } = await (request as AuthenticatedRequest).userSupabase
+  const { error } = await (request as unknown as AuthenticatedRequest).userSupabase
     .from("activity_sessions")
     .delete()
     .eq("id", request.params.id);
