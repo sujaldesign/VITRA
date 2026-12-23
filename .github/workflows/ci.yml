@@ -1,4 +1,4 @@
-name: VITRA web checks
+name: VITRA web and API checks
 
 on:
   push:
@@ -21,3 +21,19 @@ jobs:
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
+
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm install --include=dev
+      - run: npm run typecheck
+      - run: npm run build
