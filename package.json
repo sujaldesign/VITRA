@@ -1,0 +1,8 @@
+{
+  "name": "vitra",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {"dev:web":"pnpm --dir apps/web dev", "build:web":"pnpm --dir apps/web build", "dev:mobile":"pnpm --dir apps/mobile start"},
+  "devDependencies": {"turbo":"^2.4.0","typescript":"^5.7.3"}
+}
