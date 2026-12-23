@@ -4,7 +4,7 @@ import { createActivitySession, deleteActivitySession, getActivitySessions, getA
 import {
   Activity, ArrowUpRight, BarChart3, Bell, CalendarDays, Check, Clock3,
   Droplets, Footprints, Home, Moon, MoreHorizontal, Pause, Play, Plus,
-  RotateCcw, Settings, Sparkles, TimerReset, Trophy, Waves, Zap, Route,
+  RotateCcw, Settings, Sparkles, TimerReset, Waves, Zap, Route,
   Dumbbell, Bike, Trash2, Eye, EyeOff, HeartPulse, ArrowRight, ShieldCheck, Leaf, Wifi, WifiOff
 } from "lucide-react";
 
@@ -127,7 +127,8 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (!onSignOut || !supabase) return;
+    const client = supabase;
+    if (!onSignOut || !client) return;
     let active = true;
     const load = async () => {
       try {
@@ -135,7 +136,7 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
           const data = await getActivitySessions();
           if (active) setSessions(data.map((row) => ({ id: row.id, kind: row.activity_kind as ActivityKind, date: row.started_at, duration: row.duration_seconds, distance: Number(row.distance_km), note: row.note ?? "" })));
         } else {
-          const { data, error } = await supabase.from("activity_sessions").select("id, activity_kind, started_at, duration_seconds, distance_km, note").order("started_at", { ascending: false });
+          const { data, error } = await client.from("activity_sessions").select("id, activity_kind, started_at, duration_seconds, distance_km, note").order("started_at", { ascending: false });
           if (error) throw error;
           if (active) setSessions((data ?? []).map((row) => ({ id: row.id, kind: row.activity_kind as ActivityKind, date: row.started_at, duration: row.duration_seconds, distance: Number(row.distance_km), note: row.note ?? "" })));
         }
