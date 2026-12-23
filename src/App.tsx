@@ -3,7 +3,7 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import {
   Activity, ArrowUpRight, BarChart3, Bell, CalendarDays, Check, Clock3,
   Droplets, Footprints, Home, Moon, MoreHorizontal, Pause, Play, Plus,
-  RotateCcw, Settings, Sparkles, TimerReset, Trophy, Waves, Zap, Route,
+  RotateCcw, Settings, Sparkles, TimerReset, Waves, Zap, Route,
   Dumbbell, Bike, Trash2, Eye, EyeOff, HeartPulse, ArrowRight, ShieldCheck, Leaf
 } from "lucide-react";
 
