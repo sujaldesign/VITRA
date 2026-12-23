@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: vitra-api
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: api
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        value: https://vitra-lohakaresujal07-2044.vercel.app,http://localhost:3000
