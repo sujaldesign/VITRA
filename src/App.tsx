@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import {
   Activity, ArrowUpRight, BarChart3, Bell, CalendarDays, Check, Clock3,
   Droplets, Footprints, Home, Moon, MoreHorizontal, Pause, Play, Plus,
@@ -30,16 +31,36 @@ function App() {
   const [message,setMessage]=useState("");
   const [preview,setPreview]=useState(false);
   const [busy,setBusy]=useState(false);
-  const submit=(e:React.FormEvent<HTMLFormElement>)=>{
+  const [authenticated,setAuthenticated]=useState(false);
+  useEffect(()=>{
+    if(!supabase)return;
+    supabase.auth.getSession().then(({data})=>setAuthenticated(Boolean(data.session)));
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAuthenticated(Boolean(session)));
+    return ()=>subscription.unsubscribe();
+  },[]);
+  const submit=async(e:React.FormEvent<HTMLFormElement>)=>{
     e.preventDefault();setMessage("");
     if(mode==="signup" && name.trim().length<2){setMessage("Please enter your name.");return;}
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setMessage("Enter a valid email address.");return;}
     if(password.length<8){setMessage("Use a password with at least 8 characters.");return;}
     if(mode==="signup" && password!==confirm){setMessage("Your passwords do not match.");return;}
     if(mode==="signup" && !accepted){setMessage("Please accept the terms to continue.");return;}
+    if(!isSupabaseConfigured || !supabase){setMessage("Backend is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your local .env file.");return;}
     setBusy(true);
-    window.setTimeout(()=>{setBusy(false);setMessage("The interface is ready, but secure account authentication is not connected yet. You can preview the dashboard below.");},450);
+    try {
+      if(mode==="signup"){
+        const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{full_name:name.trim()},emailRedirectTo:window.location.origin}});
+        if(error)throw error;
+        if(data.session)setAuthenticated(true);
+        else setMessage("Account request received. Check your inbox to verify your email, then log in.");
+      } else {
+        const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password});
+        if(error)throw error;
+      }
+    } catch(error) { setMessage(error instanceof Error?error.message:"Authentication failed. Please try again."); }
+    finally { setBusy(false); }
   };
+  if(authenticated)return <Dashboard onSignOut={async()=>{await supabase?.auth.signOut();setAuthenticated(false);}}/>;
   if(preview)return <Dashboard/>;
   return <main className="auth-screen">
     <section className="auth-story">
@@ -71,7 +92,7 @@ function App() {
           <label className="auth-field"><span>EMAIL ADDRESS</span><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label>
           <label className="auth-field"><span>PASSWORD</span><div className="auth-password"><input type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
           {mode==="signup"&&<label className="auth-field"><span>CONFIRM PASSWORD</span><div className="auth-password"><input type={showConfirm?"text":"password"} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Enter your password again"/><button type="button" aria-label={showConfirm?"Hide confirmation":"Show confirmation"} onClick={()=>setShowConfirm(v=>!v)}>{showConfirm?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>}
-          {mode==="login"&&<div className="auth-options"><label><input type="checkbox"/> Keep me signed in</label><button type="button" onClick={()=>setMessage("Password recovery will be available when account authentication is connected.")}>Forgot password?</button></div>}
+          {mode==="login"&&<div className="auth-options"><label><input type="checkbox"/> Keep me signed in</label><button type="button" onClick={async()=>{if(!supabase||!isSupabaseConfigured){setMessage("Configure Supabase first to enable password recovery.");return;}if(!email.trim()){setMessage("Enter your email address first.");return;}const {error}=await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:window.location.origin});setMessage(error?error.message:"Password reset link sent. Check your inbox.");}}>Forgot password?</button></div>}
           {mode==="signup"&&<label className="auth-terms"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to the <a href="#terms" onClick={e=>e.preventDefault()}>Terms</a> and <a href="#privacy" onClick={e=>e.preventDefault()}>Privacy Policy</a>.</span></label>}
           {message&&<div className="auth-message" role="status">{message}</div>}
           <button className="auth-submit" type="submit" disabled={busy}>{busy?"Preparing your space":mode==="signup"?"Create my VITRA account":"Continue to VITRA"} <ArrowRight size={16}/></button>
@@ -85,7 +106,7 @@ function App() {
   </main>;
 }
 
-function Dashboard() {
+function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
   const [tab, setTab] = useState<Tab>("Overview");
   const [water, setWater] = useState(1800);
   const [focusSeconds, setFocusSeconds] = useState(1500);
@@ -114,7 +135,7 @@ function Dashboard() {
       <a className="brand" href="#" onClick={(e) => { e.preventDefault(); setTab("Overview"); }}><span className="brand-mark">V</span><span>VITRA<span className="brand-dot">.</span></span></a>
       <div className="workspace-label">WORKSPACE</div>
       <nav className="nav-list">{nav.map(({label,icon:Icon}) => <button key={label} className={"nav-item " + (tab===label?"active":"")} onClick={() => setTab(label)}><Icon size={18}/><span>{label}</span>{label==="Activity" && <span className="nav-count">{sessions.length}</span>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Sparkles size={17}/></div><strong>Make every day count.</strong><p>Your consistency is your superpower.</p><button onClick={() => setNotice("Performance insights are coming soon.")}>Explore insights <ArrowUpRight size={14}/></button></div><button className="nav-item"><Settings size={18}/><span>Settings</span></button><div className="profile-mini"><div className="avatar">K</div><div><strong>KAiZER</strong><small>Personal space</small></div><MoreHorizontal size={18}/></div></div>
+      <div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Sparkles size={17}/></div><strong>Make every day count.</strong><p>Your consistency is your superpower.</p><button onClick={() => setNotice("Performance insights are coming soon.")}>Explore insights <ArrowUpRight size={14}/></button></div><button className="nav-item" onClick={onSignOut}><Settings size={18}/><span>{onSignOut?"Sign out":"Settings"}</span></button><div className="profile-mini"><div className="avatar">K</div><div><strong>KAiZER</strong><small>Personal space</small></div><MoreHorizontal size={18}/></div></div>
     </aside>
     <main className="main-content">
       <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className="date-pill"><CalendarDays size={15}/> {new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</span><button className="icon-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18}/></button><div className="avatar small">K</div></div></header>
