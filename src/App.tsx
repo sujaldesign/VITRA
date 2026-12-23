@@ -98,7 +98,7 @@ function App() {
           <button className="auth-submit" type="submit" disabled={busy}>{busy?"Preparing your space":mode==="signup"?"Create my VITRA account":"Continue to VITRA"} <ArrowRight size={16}/></button>
         </form>
         <div className="auth-divider"><span/> OR <span/></div>
-        <button className="auth-demo" onClick={()=>setPreview(true)}>Explore the dashboard preview <ArrowUpRight size={15}/></button>
+        {!isSupabaseConfigured&&<button className="auth-demo" onClick={()=>setPreview(true)}>Explore the dashboard preview <ArrowUpRight size={15}/></button>}
         <p className="auth-legal">Your health data deserves care. VITRA will only use connected data with your permission.</p>
       </div>
       <div className="auth-side-footer"><span>© 2026 VITRA</span><span>BUILT FOR YOUR LONG GAME <span className="footer-heart">♥</span></span></div>
@@ -119,6 +119,16 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
   });
   useEffect(() => { localStorage.setItem("vitra-activity-sessions", JSON.stringify(sessions)); }, [sessions]);
   useEffect(() => {
+    if (!onSignOut || !supabase) return;
+    let active = true;
+    supabase.from("activity_sessions").select("id, activity_kind, started_at, duration_seconds, distance_km, note").order("started_at", { ascending: false }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) { setNotice("Could not load cloud activity history: " + error.message); return; }
+      setSessions((data ?? []).map((row) => ({ id: row.id, kind: row.activity_kind as ActivityKind, date: row.started_at, duration: row.duration_seconds, distance: Number(row.distance_km), note: row.note ?? "" })));
+    });
+    return () => { active = false; };
+  }, [Boolean(onSignOut)]);
+  useEffect(() => {
     if (!focusRunning) return;
     const id = window.setInterval(() => setFocusSeconds((s) => {
       if (s <= 1) { setFocusRunning(false); setFocusDone((n) => n + 1); setNotice("Focus session complete. Nice work."); return 1500; }
@@ -128,8 +138,18 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
   }, [focusRunning]);
   const timeLabel = useMemo(() => formatTime(focusSeconds), [focusSeconds]);
   const addWater = (amount: number) => { setWater((v) => Math.min(5000, v + amount)); setNotice("Added " + amount + " ml of water."); };
-  const saveSession = (session: Session) => { setSessions((items) => [session, ...items]); setNotice(session.kind + " session saved."); };
-  const deleteSession = (id: string) => setSessions((items) => items.filter((item) => item.id !== id));
+  const saveSession = async (session: Session) => {
+    if (onSignOut && supabase) {
+      const { data, error } = await supabase.from("activity_sessions").insert({ activity_kind: session.kind, started_at: session.date, duration_seconds: session.duration, distance_km: session.distance, note: session.note }).select("id, activity_kind, started_at, duration_seconds, distance_km, note").single();
+      if (error) { setNotice("Could not save session: " + error.message); return; }
+      setSessions((items) => [{ id: data.id, kind: data.activity_kind as ActivityKind, date: data.started_at, duration: data.duration_seconds, distance: Number(data.distance_km), note: data.note ?? "" }, ...items]);
+    } else setSessions((items) => [session, ...items]);
+    setNotice(session.kind + " session saved.");
+  };
+  const deleteSession = async (id: string) => {
+    if (onSignOut && supabase) { const { error } = await supabase.from("activity_sessions").delete().eq("id", id); if (error) { setNotice("Could not delete session: " + error.message); return; } }
+    setSessions((items) => items.filter((item) => item.id !== id));
+  };
   return <div className="app-shell">
     <aside className="sidebar">
       <a className="brand" href="#" onClick={(e) => { e.preventDefault(); setTab("Overview"); }}><span className="brand-mark">V</span><span>VITRA<span className="brand-dot">.</span></span></a>
