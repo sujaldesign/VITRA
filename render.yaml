@@ -14,3 +14,7 @@ services:
         value: production
       - key: CORS_ORIGIN
         value: https://vitra-lohakaresujal07-2044.vercel.app,http://localhost:3000
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
