@@ -3,7 +3,7 @@ import {
   Activity, ArrowUpRight, BarChart3, Bell, CalendarDays, Check, Clock3,
   Droplets, Footprints, Home, Moon, MoreHorizontal, Pause, Play, Plus,
   RotateCcw, Settings, Sparkles, TimerReset, Trophy, Waves, Zap, Route,
-  Dumbbell, Bike, Mountain, Trash2, X
+  Dumbbell, Bike, Trash2
 } from "lucide-react";
 
 type Tab = "Overview" | "Activity" | "Focus" | "Recovery";
