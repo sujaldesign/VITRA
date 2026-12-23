@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\\/+$/, "");
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
 export const isApiConfigured = Boolean(apiBaseUrl);
 
@@ -23,7 +23,8 @@ export type ApiActivityInput = {
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!apiBaseUrl) throw new Error("VITRA API URL is not configured.");
-  const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
+  const sessionResult = await supabase?.auth.getSession();
+  const session = sessionResult?.data.session;
   if (!session?.access_token) throw new Error("Please log in again to sync your activity.");
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...init,
@@ -48,7 +49,7 @@ export async function getApiHealth(): Promise<void> {
   ]);
   if (!healthResponse.ok || !rootResponse.ok) throw new Error("VITRA API health check failed.");
   const health = await healthResponse.json() as { status?: string; service?: string };
-  const root = await rootResponse.json() as { name?: string; version?: string; status?: string };
+  const root = await rootResponse.json() as { name?: string; version?: string };
   if (health.status !== "ok" || health.service !== "vitra-api" || root.name !== "VITRA API" || root.version !== "v1") {
     throw new Error("Unexpected response from VITRA API.");
   }
