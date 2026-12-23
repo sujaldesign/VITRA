@@ -1,146 +1,111 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bell, CalendarDays,
-  Check, ChevronDown, CircleHelp, Clock3, Droplets, Flame, Footprints,
-  Home, Moon, MoreHorizontal, Play, Plus, RotateCcw, Settings, Sparkles,
-  TimerReset, TrendingUp, Trophy, Waves, Zap
+  Activity, ArrowUpRight, BarChart3, Bell, CalendarDays, Check, Clock3,
+  Droplets, Footprints, Home, Moon, MoreHorizontal, Pause, Play, Plus,
+  RotateCcw, Settings, Sparkles, TimerReset, Trophy, Waves, Zap, Route,
+  Dumbbell, Bike, Trash2
 } from "lucide-react";
 
 type Tab = "Overview" | "Activity" | "Focus" | "Recovery";
+type ActivityKind = "Outdoor run" | "Treadmill" | "Trail run" | "Track run" | "Intervals" | "Tempo run" | "Recovery run" | "Long run" | "Strength" | "Walking" | "Cycling";
+type Session = { id: string; kind: ActivityKind; date: string; duration: number; distance: number; note: string };
 const nav: { label: Tab; icon: typeof Home }[] = [
-  { label: "Overview", icon: Home },
-  { label: "Activity", icon: Activity },
-  { label: "Focus", icon: Clock3 },
-  { label: "Recovery", icon: Moon },
+  { label: "Overview", icon: Home }, { label: "Activity", icon: Activity },
+  { label: "Focus", icon: Clock3 }, { label: "Recovery", icon: Moon }
 ];
+const kinds: ActivityKind[] = ["Outdoor run","Treadmill","Trail run","Track run","Intervals","Tempo run","Recovery run","Long run","Strength","Walking","Cycling"];
+const runKinds: ActivityKind[] = ["Outdoor run","Treadmill","Trail run","Track run","Intervals","Tempo run","Recovery run","Long run"];
 
 function App() {
   const [tab, setTab] = useState<Tab>("Overview");
   const [water, setWater] = useState(1800);
-  const [focusSeconds, setFocusSeconds] = useState(25 * 60);
+  const [focusSeconds, setFocusSeconds] = useState(1500);
   const [focusRunning, setFocusRunning] = useState(false);
   const [focusDone, setFocusDone] = useState(0);
   const [notice, setNotice] = useState("");
-  const [activityFilter, setActivityFilter] = useState("Week");
-
+  const [sessions, setSessions] = useState<Session[]>(() => {
+    try { return JSON.parse(localStorage.getItem("vitra-activity-sessions") || "[]") as Session[]; }
+    catch { return []; }
+  });
+  useEffect(() => { localStorage.setItem("vitra-activity-sessions", JSON.stringify(sessions)); }, [sessions]);
   useEffect(() => {
     if (!focusRunning) return;
-    const id = window.setInterval(() => {
-      setFocusSeconds((s) => {
-        if (s <= 1) {
-          setFocusRunning(false);
-          setFocusDone((n) => n + 1);
-          setNotice("Focus session complete. Nice work.");
-          return 25 * 60;
-        }
-        return s - 1;
-      });
-    }, 1000);
+    const id = window.setInterval(() => setFocusSeconds((s) => {
+      if (s <= 1) { setFocusRunning(false); setFocusDone((n) => n + 1); setNotice("Focus session complete. Nice work."); return 1500; }
+      return s - 1;
+    }), 1000);
     return () => window.clearInterval(id);
   }, [focusRunning]);
+  const timeLabel = useMemo(() => formatTime(focusSeconds), [focusSeconds]);
+  const addWater = (amount: number) => { setWater((v) => Math.min(5000, v + amount)); setNotice("Added " + amount + " ml of water."); };
+  const saveSession = (session: Session) => { setSessions((items) => [session, ...items]); setNotice(session.kind + " session saved."); };
+  const deleteSession = (id: string) => setSessions((items) => items.filter((item) => item.id !== id));
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <a className="brand" href="#" onClick={(e) => { e.preventDefault(); setTab("Overview"); }}><span className="brand-mark">V</span><span>VITRA<span className="brand-dot">.</span></span></a>
+      <div className="workspace-label">WORKSPACE</div>
+      <nav className="nav-list">{nav.map(({label,icon:Icon}) => <button key={label} className={"nav-item " + (tab===label?"active":"")} onClick={() => setTab(label)}><Icon size={18}/><span>{label}</span>{label==="Activity" && <span className="nav-count">{sessions.length}</span>}</button>)}</nav>
+      <div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Sparkles size={17}/></div><strong>Make every day count.</strong><p>Your consistency is your superpower.</p><button onClick={() => setNotice("Performance insights are coming soon.")}>Explore insights <ArrowUpRight size={14}/></button></div><button className="nav-item"><Settings size={18}/><span>Settings</span></button><div className="profile-mini"><div className="avatar">K</div><div><strong>KAiZER</strong><small>Personal space</small></div><MoreHorizontal size={18}/></div></div>
+    </aside>
+    <main className="main-content">
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className="date-pill"><CalendarDays size={15}/> {new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</span><button className="icon-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18}/></button><div className="avatar small">K</div></div></header>
+      <section className="page-wrap">
+        <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR PERFORMANCE, IN FOCUS</div><h1>{tab==="Overview"?"Good morning, KAiZER.":tab}</h1><p className="subtitle">{tab==="Overview"?"Small actions. Strong momentum. Let's make today count.":pageSubtitle(tab)}</p></div><button className="outline-button" onClick={() => setNotice("Your weekly report is being prepared.")}><BarChart3 size={16}/> Weekly report <ArrowUpRight size={14}/></button></div>
+        {notice && <div className="toast"><Check size={16}/>{notice}<button onClick={() => setNotice("")}>×</button></div>}
+        {tab==="Overview" && <><div className="section-heading"><div><h2>Today's snapshot</h2><p>Your daily baseline at a glance.</p></div><button className="text-button" onClick={() => setTab("Activity")}>View activity <ArrowUpRight size={15}/></button></div>
+          <div className="metric-grid"><Metric icon={<Footprints/>} label="Steps" value="8,420" unit="steps" progress={84} target="10,000" trend="+12.4%"/><Metric icon={<Droplets/>} label="Hydration" value={(water/1000).toFixed(1)} unit="litres" progress={Math.min(100,water/25)} target="2.5 L" trend="On track"/><Metric icon={<Moon/>} label="Sleep" value="7h 42m" unit="last night" progress={96} target="8 hours" trend="+38 min"/><Metric icon={<Zap/>} label="Focus" value={focusDone?String(focusDone*25):"95"} unit="minutes" progress={63} target="150 min" trend="+18%"/></div>
+          <div className="content-grid"><section className="panel"><div className="panel-heading"><div><h3>Activity overview</h3><p>Your movement through the week</p></div><span className="small-tag">THIS WEEK</span></div><div className="chart-legend"><span><i className="legend-orange"/> Steps</span><span><i className="legend-muted"/> Active minutes</span></div><div className="bar-chart">{[["M",58,32],["T",74,43],["W",86,55],["T",65,38],["F",92,62],["S",48,25],["S",70,44]].map(([day,a,b],i)=><div className="bar-group" key={i}><div className="bars"><span className="bar muted" style={{height:String(b)+"%"}}/><span className={"bar "+(i===2?"today":"")} style={{height:String(a)+"%"}}/></div><small>{day}</small></div>)}</div><div className="chart-foot"><span>↑ <b>+16.8%</b> vs. last week</span><span>Illustrative data</span></div></section>
+          <section className="panel hydration-panel"><div className="panel-heading"><div><h3>Hydration</h3><p>Keep your energy flowing.</p></div><div className="panel-icon water"><Droplets size={17}/></div></div><div className="water-display"><div className="water-ring" style={{"--progress":String(Math.min(100,water/25))+"%"} as React.CSSProperties}><div><strong>{(water/1000).toFixed(1)}<small>L</small></strong><span>of 2.5 L</span></div></div><div className="water-info"><strong>{Math.max(0,2500-water)} ml</strong><span>remaining today</span><small><Waves size={13}/> Stay hydrated</small></div></div><div className="quick-add"><span>QUICK ADD</span><div><button onClick={() => addWater(150)}>+150 ml</button><button onClick={() => addWater(250)}>+250 ml</button><button onClick={() => addWater(500)}><Plus size={14}/> 500 ml</button></div></div></section></div>
+          <div className="bottom-grid"><section className="panel"><div className="panel-heading"><div><h3>Focus session</h3><p>Protect your attention.</p></div><div className="panel-icon focus"><Clock3 size={17}/></div></div><div className="focus-main"><div className="focus-time">{timeLabel}</div><div className="focus-caption">{focusRunning?"Stay in the zone":"Ready when you are"}</div><div className="focus-controls"><button className="primary-button" onClick={() => setFocusRunning(!focusRunning)}>{focusRunning?"Pause":<><Play size={15} fill="currentColor"/> Start focus</>}</button><button className="round-button" onClick={() => {setFocusRunning(false);setFocusSeconds(1500);}} aria-label="Reset timer"><RotateCcw size={16}/></button></div></div></section>
+          <section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Your saved sessions</p></div><button className="text-button" onClick={() => setTab("Activity")}>Open log <ArrowUpRight size={14}/></button></div>{sessions.length===0?<p className="muted-note">Your saved sessions will appear here.</p>:sessions.slice(0,3).map(s=><div className="recent-row" key={s.id}><span className="recent-icon"><Activity size={16}/></span><div><b>{s.kind}</b><small>{formatDuration(s.duration)} · {s.distance?s.distance.toFixed(2)+" km":"Distance not set"}</small></div></div>)}</section></div>
+        </>}
+        {tab==="Activity" && <ActivityTracker sessions={sessions} onSave={saveSession} onDelete={deleteSession}/>}
+        {tab==="Focus" && <section className="panel focus-page"><div className="panel-icon focus"><TimerReset/></div><div className="eyebrow">DEEP WORK MODE</div><h2>One thing at a time.</h2><p>Give your attention a place to land.</p><div className="large-timer">{timeLabel}</div><div className="focus-controls"><button className="primary-button" onClick={() => setFocusRunning(!focusRunning)}>{focusRunning?"Pause session":<><Play size={15} fill="currentColor"/> Start session</>}</button><button className="outline-button" onClick={() => {setFocusRunning(false);setFocusSeconds(1500);}}>Reset</button></div><div className="timer-presets"><button onClick={() => {setFocusRunning(false);setFocusSeconds(1500);}}>25 / 5 <small>Pomodoro</small></button><button onClick={() => {setFocusRunning(false);setFocusSeconds(3000);}}>50 / 10 <small>Deep work</small></button><button onClick={() => {setFocusRunning(false);setFocusSeconds(900);}}>15 min <small>Quick sprint</small></button></div></section>}
+        {tab==="Recovery" && <div className="detail-grid"><section className="panel detail-hero"><div className="panel-icon recovery"><Moon/></div><h2>Recovery is progress.</h2><p>Sleep quality and recovery trends help you understand when to push and when to restore.</p><div className="sleep-score"><strong>86</strong><span>Sleep score · illustrative</span></div></section><section className="panel"><div className="panel-heading"><div><h3>Last night's sleep</h3><p>Example dashboard data</p></div></div><div className="sleep-total">7h 42m</div><div className="sleep-bar"><i/><i/><i/><i/></div><div className="stat-line"><span>Time asleep</span><b>7h 42m</b></div><div className="stat-line"><span>Sleep consistency</span><b>Good</b></div><div className="stat-line"><span>Resting heart rate</span><b>—</b></div><p className="muted-note">Connect Health Connect or HealthKit to import supported recovery metrics.</p></section></div>}
+        <footer className="footer"><span>VITRA <b>·</b> PERFORMANCE IS A LIFESTYLE</span><span>Built for consistency <span className="footer-heart">♥</span></span></footer>
+      </section>
+    </main>
+  </div>;
+}
 
-  const timeLabel = useMemo(() => {
-    const m = Math.floor(focusSeconds / 60).toString().padStart(2, "0");
-    const s = (focusSeconds % 60).toString().padStart(2, "0");
-    return m + ":" + s;
-  }, [focusSeconds]);
-
-  const addWater = (amount: number) => {
-    setWater((v) => Math.min(5000, v + amount));
-    setNotice(`Added ${amount} ml of water.`);
-  };
-
-  return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="#" onClick={() => setTab("Overview")}>
-          <span className="brand-mark">V</span><span>VITRA<span className="brand-dot">.</span></span>
-        </a>
-        <div className="workspace-label">WORKSPACE</div>
-        <nav className="nav-list">
-          {nav.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${tab === label ? "active" : ""}`} onClick={() => setTab(label)}>
-              <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
-              {label === "Activity" && <span className="nav-count">3</span>}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="upgrade-card">
-            <div className="upgrade-icon"><Sparkles size={17} /></div>
-            <strong>Make every day count.</strong>
-            <p>Your consistency is your superpower.</p>
-            <button onClick={() => setNotice("Your performance insights are coming soon.")}>Explore insights <ArrowUpRight size={14} /></button>
-          </div>
-          <button className="nav-item"><Settings size={18} /> <span>Settings</span></button>
-          <div className="profile-mini"><div className="avatar">K</div><div><strong>KAiZER</strong><small>Personal space</small></div><MoreHorizontal size={18} /></div>
-        </div>
-      </aside>
-
-      <main className="main-content">
-        <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div>
-          <div className="top-actions"><span className="date-pill"><CalendarDays size={15} /> Wednesday, Dec 24</span><button className="icon-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18} /></button><div className="avatar small">K</div></div>
-        </header>
-
-        <section className="page-wrap">
-          <div className="welcome-row">
-            <div><div className="eyebrow"><span className="live-dot" /> YOUR PERFORMANCE, IN FOCUS</div><h1>{tab === "Overview" ? "Good morning, KAiZER." : tab}</h1><p className="subtitle">{tab === "Overview" ? "Small actions. Strong momentum. Let's make today count." : pageSubtitle(tab)}</p></div>
-            <button className="outline-button" onClick={() => setNotice("Your weekly report is being prepared.")}><BarChart3 size={16} /> Weekly report <ArrowUpRight size={14} /></button>
-          </div>
-
-          {notice && <div className="toast"><Check size={16} />{notice}<button onClick={() => setNotice("")}>×</button></div>}
-
-          {tab === "Overview" && <>
-            <div className="section-heading"><div><h2>Today's snapshot</h2><p>Your daily baseline at a glance.</p></div><button className="text-button" onClick={() => setTab("Activity")}>View activity <ArrowUpRight size={15} /></button></div>
-            <div className="metric-grid">
-              <Metric icon={<Footprints />} label="Steps" value="8,420" unit="steps" progress={84} target="10,000" trend="+12.4%" />
-              <Metric icon={<Droplets />} label="Hydration" value={(water / 1000).toFixed(1)} unit="litres" progress={Math.min(100, water / 25)} target="2.5 L" trend="On track" />
-              <Metric icon={<Moon />} label="Sleep" value="7h 42m" unit="last night" progress={96} target="8 hours" trend="+38 min" />
-              <Metric icon={<Zap />} label="Focus" value={focusDone ? String(focusDone * 25) : "95"} unit="minutes" progress={63} target="150 min" trend="+18%" />
-            </div>
-
-            <div className="content-grid">
-              <section className="panel activity-panel">
-                <div className="panel-heading"><div><h3>Activity overview</h3><p>Your movement through the week</p></div><button className="select-button" onClick={() => setActivityFilter(activityFilter === "Week" ? "Month" : "Week")}>{activityFilter} <ChevronDown size={14} /></button></div>
-                <div className="chart-legend"><span><i className="legend-orange" /> Steps</span><span><i className="legend-muted" /> Active minutes</span></div>
-                <div className="bar-chart">
-                  {[["M",58,32],["T",74,43],["W",86,55],["T",65,38],["F",92,62],["S",48,25],["S",70,44]].map(([day,a,b],i) => <div className="bar-group" key={i}><div className="bars"><span className="bar muted" style={{height: `${b}%`}} /><span className={`bar ${i===2?"today":""}`} style={{height: `${a}%`}} /></div><small>{day}</small></div>)}
-                </div>
-                <div className="chart-foot"><span><TrendingUp size={15} /> <b>+16.8%</b> vs. last week</span><span>Weekly movement</span></div>
-              </section>
-
-              <section className="panel hydration-panel">
-                <div className="panel-heading"><div><h3>Hydration</h3><p>Keep your energy flowing.</p></div><div className="panel-icon water"><Droplets size={17} /></div></div>
-                <div className="water-display"><div className="water-ring" style={{"--progress": `${Math.min(100, water / 25)}%`} as React.CSSProperties}><div><strong>{(water/1000).toFixed(1)}<small>L</small></strong><span>of 2.5 L</span></div></div><div className="water-info"><strong>{Math.max(0,Math.round(2500-water))} ml</strong><span>remaining today</span><small><Waves size={13} /> Stay hydrated</small></div></div>
-                <div className="quick-add"><span>QUICK ADD</span><div><button onClick={() => addWater(150)}>+150 ml</button><button onClick={() => addWater(250)}>+250 ml</button><button onClick={() => addWater(500)}><Plus size={14} /> 500 ml</button></div></div>
-              </section>
-            </div>
-
-            <div className="bottom-grid">
-              <section className="panel focus-card"><div className="panel-heading"><div><h3>Focus session</h3><p>Protect your attention. Do meaningful work.</p></div><div className="panel-icon focus"><Clock3 size={17} /></div></div><div className="focus-main"><div className="focus-time">{timeLabel}</div><div className="focus-caption">{focusRunning ? "Stay in the zone" : "Ready when you are"}</div><div className="focus-controls"><button className="primary-button" onClick={() => setFocusRunning(!focusRunning)}>{focusRunning ? "Pause" : <><Play size={15} fill="currentColor" /> Start focus</>}</button><button className="round-button" aria-label="Reset timer" onClick={() => {setFocusRunning(false);setFocusSeconds(25*60);}}><RotateCcw size={16}/></button></div></div><div className="focus-footer"><span><span className="tiny-dot" /> Deep work</span><span>25 min session</span></div></section>
-              <section className="panel goals-card"><div className="panel-heading"><div><h3>Daily consistency</h3><p>Show up for the things that matter.</p></div><Trophy size={19} className="trophy-icon" /></div><div className="goal-row"><div className="goal-symbol orange"><Activity size={17}/></div><div className="goal-copy"><strong>Move your body</strong><span>8,420 / 10,000 steps</span><div className="progress-track"><i style={{width:"84%"}} /></div></div><b>84%</b></div><div className="goal-row"><div className="goal-symbol blue"><Droplets size={17}/></div><div className="goal-copy"><strong>Stay hydrated</strong><span>{water.toLocaleString()} / 2,500 ml</span><div className="progress-track"><i style={{width:`${Math.min(100,water/25)}%`}} /></div></div><b>{Math.min(100,Math.round(water/25))}%</b></div><div className="goal-row"><div className="goal-symbol purple"><Clock3 size={17}/></div><div className="goal-copy"><strong>Deep work</strong><span>{focusDone * 25 + 95} / 150 minutes</span><div className="progress-track"><i style={{width:`${Math.min(100,(focusDone*25+95)/1.5)}%`}} /></div></div><b>{Math.min(100,Math.round((focusDone*25+95)/1.5))}%</b></div></section>
-            </div>
-          </>}
-
-          {tab === "Activity" && <div className="detail-grid"><section className="panel detail-hero"><div className="panel-icon"><Activity /></div><h2>Move with intention.</h2><p>Track your training, runs, walks and everyday movement. Your activity history will live here.</p><div className="activity-types"><span><Footprints/> Walking</span><span><Activity/> Running</span><span><Flame/> Strength</span></div><button className="primary-button" onClick={() => setNotice("Workout tracking will be enabled when GPS and workout sessions are connected.")}> <Play size={15} fill="currentColor"/> Start activity</button></section><section className="panel"><div className="panel-heading"><div><h3>Movement stats</h3><p>Today's activity</p></div></div><div className="stat-line"><span>Steps</span><b>8,420</b></div><div className="stat-line"><span>Distance</span><b>6.2 km</b></div><div className="stat-line"><span>Active time</span><b>68 min</b></div><div className="stat-line"><span>Active energy</span><b>324 kcal</b></div><p className="muted-note">Demo values — connect device health data for live tracking.</p></section></div>}
-
-          {tab === "Focus" && <section className="panel focus-page"><div className="panel-icon focus"><TimerReset/></div><div className="eyebrow">DEEP WORK MODE</div><h2>One thing at a time.</h2><p>Give your attention a place to land.</p><div className="large-timer">{timeLabel}</div><div className="focus-controls"><button className="primary-button" onClick={() => setFocusRunning(!focusRunning)}>{focusRunning ? "Pause session" : <><Play size={15} fill="currentColor"/> Start session</>}</button><button className="outline-button" onClick={() => {setFocusRunning(false);setFocusSeconds(25*60);}}>Reset</button></div><div className="timer-presets"><button onClick={() => {setFocusRunning(false);setFocusSeconds(25*60);}}>25 / 5 <small>Pomodoro</small></button><button onClick={() => {setFocusRunning(false);setFocusSeconds(50*60);}}>50 / 10 <small>Deep work</small></button><button onClick={() => {setFocusRunning(false);setFocusSeconds(15*60);}}>15 min <small>Quick sprint</small></button></div></section>}
-
-          {tab === "Recovery" && <div className="detail-grid"><section className="panel detail-hero"><div className="panel-icon recovery"><Moon/></div><h2>Recovery is progress.</h2><p>Sleep quality and recovery trends help you understand when to push and when to restore.</p><div className="sleep-score"><strong>86</strong><span>Sleep score · illustrative</span></div></section><section className="panel"><div className="panel-heading"><div><h3>Last night's sleep</h3><p>Example dashboard data</p></div></div><div className="sleep-total">7h 42m</div><div className="sleep-bar"><i/><i/><i/><i/></div><div className="stat-line"><span>Time asleep</span><b>7h 42m</b></div><div className="stat-line"><span>Sleep consistency</span><b>Good</b></div><div className="stat-line"><span>Resting heart rate</span><b>—</b></div><p className="muted-note">Connect Health Connect or HealthKit to import supported recovery metrics.</p></section></div>}
-          <footer className="footer"><span>VITRA <b>·</b> PERFORMANCE IS A LIFESTYLE</span><span>Built for consistency <span className="footer-heart">♥</span></span></footer>
-        </section>
-      </main>
+function ActivityTracker({sessions,onSave,onDelete}:{sessions:Session[];onSave:(s:Session)=>void;onDelete:(id:string)=>void}) {
+  const [kind,setKind]=useState<ActivityKind>("Outdoor run");
+  const [running,setRunning]=useState(false);
+  const [elapsed,setElapsed]=useState(0);
+  const [distance,setDistance]=useState("5");
+  const [note,setNote]=useState("");
+  const [filter,setFilter]=useState("All");
+  useEffect(()=>{if(!running)return;const id=window.setInterval(()=>setElapsed(v=>v+1),1000);return()=>window.clearInterval(id);},[running]);
+  const isRun=runKinds.includes(kind);
+  const totalDistance=sessions.reduce((n,s)=>n+s.distance,0);
+  const totalTime=sessions.reduce((n,s)=>n+s.duration,0);
+  const filtered=sessions.filter(s=>filter==="All"||(filter==="Runs"&&runKinds.includes(s.kind))||(filter==="Strength"&&s.kind==="Strength")||(filter==="Other"&&!runKinds.includes(s.kind)&&s.kind!=="Strength"));
+  const finish=()=>{if(elapsed===0){return;}const d=isRun?Math.max(0,Number(distance)||0):0;onSave({id:Date.now().toString(),kind,date:new Date().toISOString(),duration:elapsed,distance:d,note});setRunning(false);setElapsed(0);setNote("");};
+  return <div className="activity-layout">
+    <div className="activity-head"><div><div className="eyebrow">TRAINING LOG</div><h2>Build your momentum.</h2><p>Capture every session. Progress adds up.</p></div><span className="activity-status"><span/> SESSION DATA SAVES ON THIS DEVICE</span></div>
+    <div className="activity-summary"><div><span>SESSIONS LOGGED</span><strong>{sessions.length}</strong><small>All-time entries</small></div><div><span>TOTAL DISTANCE</span><strong>{totalDistance.toFixed(1)} <em>km</em></strong><small>From saved run and ride logs</small></div><div><span>TIME MOVED</span><strong>{formatDuration(totalTime)}</strong><small>Combined session time</small></div></div>
+    <div className="activity-columns">
+      <section className="panel session-panel"><div className="panel-heading"><div><h3>Track a session</h3><p>Choose an activity and start your timer.</p></div><div className="panel-icon"><Activity size={17}/></div></div>
+        <label className="field-label" htmlFor="activity-kind">ACTIVITY TYPE</label><select id="activity-kind" className="activity-select" value={kind} onChange={e=>setKind(e.target.value as ActivityKind)} disabled={running}>{kinds.map(k=><option key={k}>{k}</option>)}</select>
+        <div className="kind-hint">{isRun?<><Route size={15}/> Run session · pace and distance can be added when you finish.</>:kind==="Strength"?<><Dumbbell size={15}/> Strength session · log your training time.</>:kind==="Cycling"?<><Bike size={15}/> Cycling session · add distance after the ride.</>:<><Footprints size={15}/> Movement session · capture your active time.</>}</div>
+        <div className="session-clock"><span>{running?"SESSION IN PROGRESS":"READY WHEN YOU ARE"}</span><strong>{formatTime(elapsed)}</strong><small>{running?"Timer is running · keep VITRA open":"Elapsed time for this session"}</small></div>
+        <div className="session-actions">{!running?<button className="primary-button" onClick={()=>setRunning(true)}><Play size={15} fill="currentColor"/> Start session</button>:<button className="outline-button" onClick={()=>setRunning(false)}><Pause size={15}/> Pause</button>}<button className="round-button" title="Reset session" onClick={()=>{setRunning(false);setElapsed(0);}}><RotateCcw size={16}/></button></div>
+        {isRun&&<><label className="field-label" htmlFor="run-distance">DISTANCE WHEN FINISHED (KM)</label><input id="run-distance" className="activity-input" type="number" min="0" step="0.01" value={distance} onChange={e=>setDistance(e.target.value)} placeholder="e.g. 5.00"/></>}
+        <label className="field-label" htmlFor="session-note">SESSION NOTE <span>OPTIONAL</span></label><textarea id="session-note" className="activity-input note-input" value={note} onChange={e=>setNote(e.target.value)} placeholder="How did it feel? What did you work on?"/>
+        <button className="finish-button" disabled={elapsed===0} onClick={finish}><Check size={15}/> Finish and save session</button>
+        <div className="tracking-note"><Route size={15}/><span><b>GPS route tracking is not connected yet.</b> This version records elapsed time and lets you enter distance manually. Mapbox and live location tracking are planned for the next integration phase.</span></div>
+      </section>
+      <section className="panel activity-history"><div className="panel-heading"><div><h3>Session history</h3><p>Your recent training, in one place.</p></div><span className="history-count">{sessions.length} TOTAL</span></div>
+        <div className="filter-tabs">{["All","Runs","Strength","Other"].map(f=><button key={f} className={filter===f?"selected":""} onClick={()=>setFilter(f)}>{f}</button>)}</div>
+        {filtered.length===0?<div className="empty-history"><div><Activity size={22}/></div><b>No sessions here yet</b><span>Start a session to build your activity history.</span></div>:<div className="session-list">{filtered.map(s=><div className="history-item" key={s.id}><div className="history-symbol">{runKinds.includes(s.kind)?<Route size={17}/>:s.kind==="Strength"?<Dumbbell size={17}/>:<Activity size={17}/>}</div><div className="history-main"><b>{s.kind}</b><span>{new Date(s.date).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}{s.note?" · "+s.note:""}</span><small>{formatDuration(s.duration)}{s.distance?" · "+s.distance.toFixed(2)+" km":""}{s.distance&&s.duration>0?" · "+paceLabel(s.distance,s.duration):""}</small></div><button className="delete-session" title="Delete session" onClick={()=>onDelete(s.id)}><Trash2 size={15}/></button></div>)}</div>}
+      </section>
     </div>
-  );
+    <div className="activity-disclaimer">Session history is stored locally in this browser. GPS, wearable sync, cloud backup and automatic step counting are not active in this build.</div>
+  </div>;
 }
-
-function pageSubtitle(tab: Tab) {
-  return ({ Activity: "Every rep, route and step adds to the bigger picture.", Focus: "Make room for the work that moves you forward.", Recovery: "Rest well. Adapt. Come back stronger." } as Record<string,string>)[tab] || "";
-}
-
-function Metric({icon,label,value,unit,progress,target,trend}:{icon:React.ReactNode;label:string;value:string;unit:string;progress:number;target:string;trend:string}) {
-  return <div className="metric-card"><div className="metric-top"><span className="metric-icon">{icon}</span><span className="metric-trend"><ArrowUpRight size={13}/>{trend}</span></div><div className="metric-label">{label}</div><div className="metric-value">{value}<small>{unit}</small></div><div className="metric-progress"><i style={{width:`${progress}%`}}/></div><div className="metric-bottom"><span>Daily goal</span><b>{target}</b></div></div>;
-}
-
+function formatTime(s:number){return Math.floor(s/60).toString().padStart(2,"0")+":"+Math.floor(s%60).toString().padStart(2,"0");}
+function formatDuration(s:number){const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return h?h+"h "+m+"m":m?m+"m "+sec+"s":sec+"s";}
+function paceLabel(km:number,seconds:number){if(km<=0)return "";const p=seconds/km;return Math.floor(p/60)+":"+Math.floor(p%60).toString().padStart(2,"0")+" /km";}
+function pageSubtitle(tab:Tab){return ({Activity:"Every rep, route and step adds to the bigger picture.",Focus:"Make room for the work that moves you forward.",Recovery:"Rest well. Adapt. Come back stronger."} as Record<string,string>)[tab]||"";}
+function Metric({icon,label,value,unit,progress,target,trend}:{icon:React.ReactNode;label:string;value:string;unit:string;progress:number;target:string;trend:string}){return <div className="metric-card"><div className="metric-top"><span className="metric-icon">{icon}</span><span className="metric-trend"><ArrowUpRight size={13}/>{trend}</span></div><div className="metric-label">{label}</div><div className="metric-value">{value}<small>{unit}</small></div><div className="metric-progress"><i style={{width:String(progress)+"%"}}/></div><div className="metric-bottom"><span>Daily goal</span><b>{target}</b></div></div>;}
 export default App;
