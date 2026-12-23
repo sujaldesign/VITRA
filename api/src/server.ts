@@ -101,16 +101,17 @@ app.post("/api/v1/activity-sessions", async (request, response) => {
     return;
   }
 
+  const payload = body as ActivityPayload;
   const authenticatedRequest = request as AuthenticatedRequest;
   const { data, error } = await authenticatedRequest.userSupabase
     .from("activity_sessions")
     .insert({
       user_id: authenticatedRequest.userId,
-      activity_kind: body.activity_kind!.trim(),
-      started_at: body.started_at!,
-      duration_seconds: body.duration_seconds!,
-      distance_km: body.distance_km!,
-      note: body.note!,
+      activity_kind: payload.activity_kind.trim(),
+      started_at: payload.started_at,
+      duration_seconds: payload.duration_seconds,
+      distance_km: payload.distance_km,
+      note: payload.note,
     })
     .select("id, activity_kind, started_at, duration_seconds, distance_km, note")
     .single();
