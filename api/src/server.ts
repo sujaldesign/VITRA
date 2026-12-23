@@ -77,7 +77,7 @@ app.use("/api/v1/activity-sessions", async (request, response, next) => {
 });
 
 app.get("/api/v1/activity-sessions", async (request, response) => {
-  const { data, error } = await (request as AuthenticatedRequest).userSupabase
+  const { data, error } = await (request as unknown as AuthenticatedRequest).userSupabase
     .from("activity_sessions")
     .select("id, activity_kind, started_at, duration_seconds, distance_km, note")
     .order("started_at", { ascending: false })
@@ -124,7 +124,7 @@ app.post("/api/v1/activity-sessions", async (request, response) => {
 });
 
 app.delete("/api/v1/activity-sessions/:id", async (request, response) => {
-  const { error } = await (request as AuthenticatedRequest).userSupabase
+  const { error } = await (request as unknown as AuthenticatedRequest).userSupabase
     .from("activity_sessions")
     .delete()
     .eq("id", request.params.id);
