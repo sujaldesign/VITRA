@@ -6,8 +6,8 @@ VITRA is a minimal, dark-first health and performance tracking experience.
 
 ## Stack
 - React + TypeScript + Vite
-- Supabase Auth
-- Supabase managed PostgreSQL with Row Level Security
+- Node.js + Express API (Render, Singapore)
+- Supabase Auth + PostgreSQL with Row Level Security
 - pnpm
 
 ## Quick start
@@ -19,7 +19,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Add your Supabase project URL and public anon/publishable key to `.env.local`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for database migration, Auth configuration, security requirements and validation.
+Configure the Render API URL and Supabase public project credentials in `.env.local`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Render, Vercel and database setup.
 
 Never expose a Supabase service-role key in the frontend or commit credentials.
 
@@ -27,7 +27,8 @@ Never expose a Supabase service-role key in the frontend or commit credentials.
 - Responsive health-inspired login and signup UI.
 - Supabase email/password authentication and persistent sessions.
 - Profile creation trigger and per-user profile RLS.
-- Authenticated activity session storage in PostgreSQL.
+- Authenticated activity session reads, creates and deletes through the Render API.
+- API health status in the dashboard.
 - Local dashboard preview when Supabase is not configured.
 
 ## Validation
