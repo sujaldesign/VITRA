@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { createActivitySession, deleteActivitySession, getActivitySessions, getApiHealth, isApiConfigured } from "./lib/api";
 import {
   Activity, ArrowUpRight, BarChart3, Bell, CalendarDays, Check, Clock3,
   Droplets, Footprints, Home, Moon, MoreHorizontal, Pause, Play, Plus,
   RotateCcw, Settings, Sparkles, TimerReset, Trophy, Waves, Zap, Route,
-  Dumbbell, Bike, Trash2, Eye, EyeOff, HeartPulse, ArrowRight, ShieldCheck, Leaf
+  Dumbbell, Bike, Trash2, Eye, EyeOff, HeartPulse, ArrowRight, ShieldCheck, Leaf, Wifi, WifiOff
 } from "lucide-react";
 
 type Tab = "Overview" | "Activity" | "Focus" | "Recovery";
@@ -113,19 +114,36 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
   const [focusRunning, setFocusRunning] = useState(false);
   const [focusDone, setFocusDone] = useState(0);
   const [notice, setNotice] = useState("");
+  const [apiStatus, setApiStatus] = useState<"checking" | "connected" | "offline" | "not-configured">("checking");
   const [sessions, setSessions] = useState<Session[]>(() => {
     try { return JSON.parse(localStorage.getItem("vitra-activity-sessions") || "[]") as Session[]; }
     catch { return []; }
   });
   useEffect(() => { localStorage.setItem("vitra-activity-sessions", JSON.stringify(sessions)); }, [sessions]);
   useEffect(() => {
+    if (!isApiConfigured) { setApiStatus("not-configured"); return; }
+    let active = true;
+    getApiHealth().then(() => { if (active) setApiStatus("connected"); }).catch(() => { if (active) setApiStatus("offline"); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
     if (!onSignOut || !supabase) return;
     let active = true;
-    supabase.from("activity_sessions").select("id, activity_kind, started_at, duration_seconds, distance_km, note").order("started_at", { ascending: false }).then(({ data, error }) => {
-      if (!active) return;
-      if (error) { setNotice("Could not load cloud activity history: " + error.message); return; }
-      setSessions((data ?? []).map((row) => ({ id: row.id, kind: row.activity_kind as ActivityKind, date: row.started_at, duration: row.duration_seconds, distance: Number(row.distance_km), note: row.note ?? "" })));
-    });
+    const load = async () => {
+      try {
+        if (isApiConfigured) {
+          const data = await getActivitySessions();
+          if (active) setSessions(data.map((row) => ({ id: row.id, kind: row.activity_kind as ActivityKind, date: row.started_at, duration: row.duration_seconds, distance: Number(row.distance_km), note: row.note ?? "" })));
+        } else {
+          const { data, error } = await supabase.from("activity_sessions").select("id, activity_kind, started_at, duration_seconds, distance_km, note").order("started_at", { ascending: false });
+          if (error) throw error;
+          if (active) setSessions((data ?? []).map((row) => ({ id: row.id, kind: row.activity_kind as ActivityKind, date: row.started_at, duration: row.duration_seconds, distance: Number(row.distance_km), note: row.note ?? "" })));
+        }
+      } catch (error) {
+        if (active) setNotice("Could not load cloud activity history: " + (error instanceof Error ? error.message : "Please try again."));
+      }
+    };
+    void load();
     return () => { active = false; };
   }, [Boolean(onSignOut)]);
   useEffect(() => {
@@ -140,14 +158,26 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
   const addWater = (amount: number) => { setWater((v) => Math.min(5000, v + amount)); setNotice("Added " + amount + " ml of water."); };
   const saveSession = async (session: Session) => {
     if (onSignOut && supabase) {
-      const { data, error } = await supabase.from("activity_sessions").insert({ activity_kind: session.kind, started_at: session.date, duration_seconds: session.duration, distance_km: session.distance, note: session.note }).select("id, activity_kind, started_at, duration_seconds, distance_km, note").single();
-      if (error) { setNotice("Could not save session: " + error.message); return; }
-      setSessions((items) => [{ id: data.id, kind: data.activity_kind as ActivityKind, date: data.started_at, duration: data.duration_seconds, distance: Number(data.distance_km), note: data.note ?? "" }, ...items]);
+      try {
+        if (isApiConfigured) {
+          const data = await createActivitySession({ activity_kind: session.kind, started_at: session.date, duration_seconds: session.duration, distance_km: session.distance, note: session.note });
+          setSessions((items) => [{ id: data.id, kind: data.activity_kind as ActivityKind, date: data.started_at, duration: data.duration_seconds, distance: Number(data.distance_km), note: data.note ?? "" }, ...items]);
+        } else {
+          const { data, error } = await supabase.from("activity_sessions").insert({ user_id: (await supabase.auth.getUser()).data.user?.id, activity_kind: session.kind, started_at: session.date, duration_seconds: session.duration, distance_km: session.distance, note: session.note }).select("id, activity_kind, started_at, duration_seconds, distance_km, note").single();
+          if (error) throw error;
+          setSessions((items) => [{ id: data.id, kind: data.activity_kind as ActivityKind, date: data.started_at, duration: data.duration_seconds, distance: Number(data.distance_km), note: data.note ?? "" }, ...items]);
+        }
+      } catch (error) { setNotice("Could not save session: " + (error instanceof Error ? error.message : "Please try again.")); return; }
     } else setSessions((items) => [session, ...items]);
     setNotice(session.kind + " session saved.");
   };
   const deleteSession = async (id: string) => {
-    if (onSignOut && supabase) { const { error } = await supabase.from("activity_sessions").delete().eq("id", id); if (error) { setNotice("Could not delete session: " + error.message); return; } }
+    if (onSignOut && supabase) {
+      try {
+        if (isApiConfigured) await deleteActivitySession(id);
+        else { const { error } = await supabase.from("activity_sessions").delete().eq("id", id); if (error) throw error; }
+      } catch (error) { setNotice("Could not delete session: " + (error instanceof Error ? error.message : "Please try again.")); return; }
+    }
     setSessions((items) => items.filter((item) => item.id !== id));
   };
   return <div className="app-shell">
@@ -158,7 +188,7 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
       <div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Sparkles size={17}/></div><strong>Make every day count.</strong><p>Your consistency is your superpower.</p><button onClick={() => setNotice("Performance insights are coming soon.")}>Explore insights <ArrowUpRight size={14}/></button></div><button className="nav-item" onClick={onSignOut}><Settings size={18}/><span>{onSignOut?"Sign out":"Settings"}</span></button><div className="profile-mini"><div className="avatar">K</div><div><strong>KAiZER</strong><small>Personal space</small></div><MoreHorizontal size={18}/></div></div>
     </aside>
     <main className="main-content">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className="date-pill"><CalendarDays size={15}/> {new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</span><button className="icon-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18}/></button><div className="avatar small">K</div></div></header>
+      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className={"api-status " + apiStatus}>{apiStatus==="connected"?<Wifi size={13}/>:<WifiOff size={13}/>} {apiStatus==="checking"?"CHECKING API":apiStatus==="connected"?"API CONNECTED":apiStatus==="offline"?"API OFFLINE":"API URL NEEDED"}</span><span className="date-pill"><CalendarDays size={15}/> {new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</span><button className="icon-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18}/></button><div className="avatar small">K</div></div></header>
       <section className="page-wrap">
         <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR PERFORMANCE, IN FOCUS</div><h1>{tab==="Overview"?"Good morning, KAiZER.":tab}</h1><p className="subtitle">{tab==="Overview"?"Small actions. Strong momentum. Let's make today count.":pageSubtitle(tab)}</p></div><button className="outline-button" onClick={() => setNotice("Your weekly report is being prepared.")}><BarChart3 size={16}/> Weekly report <ArrowUpRight size={14}/></button></div>
         {notice && <div className="toast"><Check size={16}/>{notice}<button onClick={() => setNotice("")}>×</button></div>}
@@ -169,7 +199,7 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
           <div className="bottom-grid"><section className="panel"><div className="panel-heading"><div><h3>Focus session</h3><p>Protect your attention.</p></div><div className="panel-icon focus"><Clock3 size={17}/></div></div><div className="focus-main"><div className="focus-time">{timeLabel}</div><div className="focus-caption">{focusRunning?"Stay in the zone":"Ready when you are"}</div><div className="focus-controls"><button className="primary-button" onClick={() => setFocusRunning(!focusRunning)}>{focusRunning?"Pause":<><Play size={15} fill="currentColor"/> Start focus</>}</button><button className="round-button" onClick={() => {setFocusRunning(false);setFocusSeconds(1500);}} aria-label="Reset timer"><RotateCcw size={16}/></button></div></div></section>
           <section className="panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Your saved sessions</p></div><button className="text-button" onClick={() => setTab("Activity")}>Open log <ArrowUpRight size={14}/></button></div>{sessions.length===0?<p className="muted-note">Your saved sessions will appear here.</p>:sessions.slice(0,3).map(s=><div className="recent-row" key={s.id}><span className="recent-icon"><Activity size={16}/></span><div><b>{s.kind}</b><small>{formatDuration(s.duration)} · {s.distance?s.distance.toFixed(2)+" km":"Distance not set"}</small></div></div>)}</section></div>
         </>}
-        {tab==="Activity" && <ActivityTracker sessions={sessions} onSave={saveSession} onDelete={deleteSession}/>}
+        {tab==="Activity" && <ActivityTracker sessions={sessions} onSave={saveSession} onDelete={deleteSession} storageMode={onSignOut ? (isApiConfigured ? "API CLOUD SYNC" : "SUPABASE CLOUD SYNC") : "LOCAL PREVIEW"}/>}
         {tab==="Focus" && <section className="panel focus-page"><div className="panel-icon focus"><TimerReset/></div><div className="eyebrow">DEEP WORK MODE</div><h2>One thing at a time.</h2><p>Give your attention a place to land.</p><div className="large-timer">{timeLabel}</div><div className="focus-controls"><button className="primary-button" onClick={() => setFocusRunning(!focusRunning)}>{focusRunning?"Pause session":<><Play size={15} fill="currentColor"/> Start session</>}</button><button className="outline-button" onClick={() => {setFocusRunning(false);setFocusSeconds(1500);}}>Reset</button></div><div className="timer-presets"><button onClick={() => {setFocusRunning(false);setFocusSeconds(1500);}}>25 / 5 <small>Pomodoro</small></button><button onClick={() => {setFocusRunning(false);setFocusSeconds(3000);}}>50 / 10 <small>Deep work</small></button><button onClick={() => {setFocusRunning(false);setFocusSeconds(900);}}>15 min <small>Quick sprint</small></button></div></section>}
         {tab==="Recovery" && <div className="detail-grid"><section className="panel detail-hero"><div className="panel-icon recovery"><Moon/></div><h2>Recovery is progress.</h2><p>Sleep quality and recovery trends help you understand when to push and when to restore.</p><div className="sleep-score"><strong>86</strong><span>Sleep score · illustrative</span></div></section><section className="panel"><div className="panel-heading"><div><h3>Last night's sleep</h3><p>Example dashboard data</p></div></div><div className="sleep-total">7h 42m</div><div className="sleep-bar"><i/><i/><i/><i/></div><div className="stat-line"><span>Time asleep</span><b>7h 42m</b></div><div className="stat-line"><span>Sleep consistency</span><b>Good</b></div><div className="stat-line"><span>Resting heart rate</span><b>—</b></div><p className="muted-note">Connect Health Connect or HealthKit to import supported recovery metrics.</p></section></div>}
         <footer className="footer"><span>VITRA <b>·</b> PERFORMANCE IS A LIFESTYLE</span><span>Built for consistency <span className="footer-heart">♥</span></span></footer>
@@ -178,7 +208,7 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
   </div>;
 }
 
-function ActivityTracker({sessions,onSave,onDelete}:{sessions:Session[];onSave:(s:Session)=>void;onDelete:(id:string)=>void}) {
+function ActivityTracker({sessions,onSave,onDelete,storageMode}:{sessions:Session[];onSave:(s:Session)=>void;onDelete:(id:string)=>void;storageMode:string}) {
   const [kind,setKind]=useState<ActivityKind>("Outdoor run");
   const [running,setRunning]=useState(false);
   const [elapsed,setElapsed]=useState(0);
@@ -192,7 +222,7 @@ function ActivityTracker({sessions,onSave,onDelete}:{sessions:Session[];onSave:(
   const filtered=sessions.filter(s=>filter==="All"||(filter==="Runs"&&runKinds.includes(s.kind))||(filter==="Strength"&&s.kind==="Strength")||(filter==="Other"&&!runKinds.includes(s.kind)&&s.kind!=="Strength"));
   const finish=()=>{if(elapsed===0){return;}const d=isRun?Math.max(0,Number(distance)||0):0;onSave({id:Date.now().toString(),kind,date:new Date().toISOString(),duration:elapsed,distance:d,note});setRunning(false);setElapsed(0);setNote("");};
   return <div className="activity-layout">
-    <div className="activity-head"><div><div className="eyebrow">TRAINING LOG</div><h2>Build your momentum.</h2><p>Capture every session. Progress adds up.</p></div><span className="activity-status"><span/> SESSION DATA SAVES ON THIS DEVICE</span></div>
+    <div className="activity-head"><div><div className="eyebrow">TRAINING LOG</div><h2>Build your momentum.</h2><p>Capture every session. Progress adds up.</p></div><span className="activity-status"><span/> {storageMode}</span></div>
     <div className="activity-summary"><div><span>SESSIONS LOGGED</span><strong>{sessions.length}</strong><small>All-time entries</small></div><div><span>TOTAL DISTANCE</span><strong>{totalDistance.toFixed(1)} <em>km</em></strong><small>From saved run and ride logs</small></div><div><span>TIME MOVED</span><strong>{formatDuration(totalTime)}</strong><small>Combined session time</small></div></div>
     <div className="activity-columns">
       <section className="panel session-panel"><div className="panel-heading"><div><h3>Track a session</h3><p>Choose an activity and start your timer.</p></div><div className="panel-icon"><Activity size={17}/></div></div>
@@ -210,7 +240,7 @@ function ActivityTracker({sessions,onSave,onDelete}:{sessions:Session[];onSave:(
         {filtered.length===0?<div className="empty-history"><div><Activity size={22}/></div><b>No sessions here yet</b><span>Start a session to build your activity history.</span></div>:<div className="session-list">{filtered.map(s=><div className="history-item" key={s.id}><div className="history-symbol">{runKinds.includes(s.kind)?<Route size={17}/>:s.kind==="Strength"?<Dumbbell size={17}/>:<Activity size={17}/>}</div><div className="history-main"><b>{s.kind}</b><span>{new Date(s.date).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}{s.note?" · "+s.note:""}</span><small>{formatDuration(s.duration)}{s.distance?" · "+s.distance.toFixed(2)+" km":""}{s.distance&&s.duration>0?" · "+paceLabel(s.distance,s.duration):""}</small></div><button className="delete-session" title="Delete session" onClick={()=>onDelete(s.id)}><Trash2 size={15}/></button></div>)}</div>}
       </section>
     </div>
-    <div className="activity-disclaimer">Session history is stored locally in this browser. GPS, wearable sync, cloud backup and automatic step counting are not active in this build.</div>
+    <div className="activity-disclaimer">{storageMode === "LOCAL PREVIEW" ? "Preview sessions are stored locally in this browser. " : "Activity sessions are saved to your account with per-user access controls. "}GPS, wearable sync and automatic step counting are not active in this build.</div>
   </div>;
 }
 function formatTime(s:number){return Math.floor(s/60).toString().padStart(2,"0")+":"+Math.floor(s%60).toString().padStart(2,"0");}
