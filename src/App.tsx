@@ -3,7 +3,7 @@ import {
   Activity, ArrowUpRight, BarChart3, Bell, CalendarDays, Check, Clock3,
   Droplets, Footprints, Home, Moon, MoreHorizontal, Pause, Play, Plus,
   RotateCcw, Settings, Sparkles, TimerReset, Trophy, Waves, Zap, Route,
-  Dumbbell, Bike, Trash2
+  Dumbbell, Bike, Trash2, Eye, EyeOff, HeartPulse, ArrowRight, ShieldCheck, Leaf
 } from "lucide-react";
 
 type Tab = "Overview" | "Activity" | "Focus" | "Recovery";
@@ -16,7 +16,76 @@ const nav: { label: Tab; icon: typeof Home }[] = [
 const kinds: ActivityKind[] = ["Outdoor run","Treadmill","Trail run","Track run","Intervals","Tempo run","Recovery run","Long run","Strength","Walking","Cycling"];
 const runKinds: ActivityKind[] = ["Outdoor run","Treadmill","Trail run","Track run","Intervals","Tempo run","Recovery run","Long run"];
 
+
+type AuthMode = "login" | "signup";
 function App() {
+  const [mode,setMode]=useState<AuthMode>("signup");
+  const [showPassword,setShowPassword]=useState(false);
+  const [showConfirm,setShowConfirm]=useState(false);
+  const [name,setName]=useState("");
+  const [email,setEmail]=useState("");
+  const [password,setPassword]=useState("");
+  const [confirm,setConfirm]=useState("");
+  const [accepted,setAccepted]=useState(false);
+  const [message,setMessage]=useState("");
+  const [preview,setPreview]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const submit=(e:React.FormEvent<HTMLFormElement>)=>{
+    e.preventDefault();setMessage("");
+    if(mode==="signup" && name.trim().length<2){setMessage("Please enter your name.");return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setMessage("Enter a valid email address.");return;}
+    if(password.length<8){setMessage("Use a password with at least 8 characters.");return;}
+    if(mode==="signup" && password!==confirm){setMessage("Your passwords do not match.");return;}
+    if(mode==="signup" && !accepted){setMessage("Please accept the terms to continue.");return;}
+    setBusy(true);
+    window.setTimeout(()=>{setBusy(false);setMessage("The interface is ready, but secure account authentication is not connected yet. You can preview the dashboard below.");},450);
+  };
+  if(preview)return <Dashboard/>;
+  return <main className="auth-screen">
+    <section className="auth-story">
+      <div className="auth-brand"><span className="brand-mark">V</span><span>VITRA<span className="brand-dot">.</span></span></div>
+      <div className="auth-story-content">
+        <div className="auth-kicker"><span className="live-dot"/> YOUR BODY. YOUR BASELINE. YOUR NEXT LEVEL.</div>
+        <h1>Get in tune<br/>with <em>yourself.</em></h1>
+        <p className="auth-story-copy">A clearer picture of your health starts with the small things you do every day.</p>
+        <div className="vital-visual">
+          <div className="vital-orbit orbit-one"/><div className="vital-orbit orbit-two"/>
+          <div className="vital-core"><div className="vital-heart"><HeartPulse size={42} strokeWidth={1.25}/></div><span>VITALS / 001</span><strong>IN RHYTHM</strong></div>
+          <div className="vital-pill pulse-pill"><span className="pulse-dot"/> DAILY PULSE <b>STEADY</b></div>
+          <div className="vital-pill sleep-pill"><Moon size={13}/> RECOVERY <b>IN FOCUS</b></div>
+          <div className="vital-pill move-pill"><Activity size={13}/> MOVEMENT <b>IN MOTION</b></div>
+          <svg className="ecg-line" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 54 H110 L130 54 L145 39 L160 70 L180 12 L202 84 L220 54 H305 L325 54 L340 42 L355 64 L373 22 L392 78 L410 54 H600"/></svg>
+        </div>
+        <div className="auth-principles"><div><span>01</span><b>Understand</b><small>Know your patterns.</small></div><div><span>02</span><b>Build</b><small>Make consistency a habit.</small></div><div><span>03</span><b>Become</b><small>Progress with purpose.</small></div></div>
+      </div>
+      <div className="auth-story-footer"><span>PERFORMANCE IS A LIFESTYLE.</span><span>EST. FOR THE EVERYDAY ATHLETE</span></div>
+    </section>
+    <section className="auth-form-side">
+      <div className="auth-mobile-brand"><span className="brand-mark">V</span><span>VITRA<span className="brand-dot">.</span></span></div>
+      <div className="auth-form-wrap">
+        <div className="auth-form-top"><span className="auth-step"><i/> PERSONAL SPACE / ACCESS</span><span className="auth-secure"><ShieldCheck size={14}/> PRIVATE BY DESIGN</span></div>
+        <div className="auth-heading"><div className="auth-heading-icon"><Leaf size={18}/></div><h2>{mode==="signup"?"Start with you.":"Welcome back."}</h2><p>{mode==="signup"?"Create your VITRA space and make your wellbeing measurable.":"Pick up where your progress left off."}</p></div>
+        <div className="auth-switch"><button className={mode==="signup"?"chosen":""} onClick={()=>{setMode("signup");setMessage("");}}>Create account</button><button className={mode==="login"?"chosen":""} onClick={()=>{setMode("login");setMessage("");}}>Log in</button></div>
+        <form className="auth-form" onSubmit={submit} noValidate>
+          {mode==="signup"&&<label className="auth-field"><span>YOUR NAME</span><input autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="How should we call you?"/></label>}
+          <label className="auth-field"><span>EMAIL ADDRESS</span><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label>
+          <label className="auth-field"><span>PASSWORD</span><div className="auth-password"><input type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>
+          {mode==="signup"&&<label className="auth-field"><span>CONFIRM PASSWORD</span><div className="auth-password"><input type={showConfirm?"text":"password"} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Enter your password again"/><button type="button" aria-label={showConfirm?"Hide confirmation":"Show confirmation"} onClick={()=>setShowConfirm(v=>!v)}>{showConfirm?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>}
+          {mode==="login"&&<div className="auth-options"><label><input type="checkbox"/> Keep me signed in</label><button type="button" onClick={()=>setMessage("Password recovery will be available when account authentication is connected.")}>Forgot password?</button></div>}
+          {mode==="signup"&&<label className="auth-terms"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to the <a href="#terms" onClick={e=>e.preventDefault()}>Terms</a> and <a href="#privacy" onClick={e=>e.preventDefault()}>Privacy Policy</a>.</span></label>}
+          {message&&<div className="auth-message" role="status">{message}</div>}
+          <button className="auth-submit" type="submit" disabled={busy}>{busy?"Preparing your space":mode==="signup"?"Create my VITRA account":"Continue to VITRA"} <ArrowRight size={16}/></button>
+        </form>
+        <div className="auth-divider"><span/> OR <span/></div>
+        <button className="auth-demo" onClick={()=>setPreview(true)}>Explore the dashboard preview <ArrowUpRight size={15}/></button>
+        <p className="auth-legal">Your health data deserves care. VITRA will only use connected data with your permission.</p>
+      </div>
+      <div className="auth-side-footer"><span>© 2026 VITRA</span><span>BUILT FOR YOUR LONG GAME <span className="footer-heart">♥</span></span></div>
+    </section>
+  </main>;
+}
+
+function Dashboard() {
   const [tab, setTab] = useState<Tab>("Overview");
   const [water, setWater] = useState(1800);
   const [focusSeconds, setFocusSeconds] = useState(1500);
