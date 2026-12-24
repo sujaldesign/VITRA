@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import ProfilePage from "./components/ProfilePage";
 import { createActivitySession, deleteActivitySession, getActivitySessions, getApiHealth, isApiConfigured } from "./lib/api";
 import {
   Activity, ArrowUpRight, BarChart3, Bell, CalendarDays, Check, Clock3,
   Droplets, Footprints, Home, Moon, MoreHorizontal, Pause, Play, Plus,
   RotateCcw, Settings, Sparkles, TimerReset, Waves, Zap, Route,
-  Dumbbell, Bike, Trash2, Eye, EyeOff, HeartPulse, ArrowRight, ShieldCheck, Leaf, Wifi, WifiOff
+  Dumbbell, Bike, Trash2, Eye, EyeOff, HeartPulse, ArrowRight, ShieldCheck, Leaf, Wifi, WifiOff,
+  Menu, X, UserRound
 } from "lucide-react";
 
-type Tab = "Overview" | "Activity" | "Focus" | "Recovery";
+type Tab = "Overview" | "Activity" | "Focus" | "Recovery" | "Profile";
 type ActivityKind = "Outdoor run" | "Treadmill" | "Trail run" | "Track run" | "Intervals" | "Tempo run" | "Recovery run" | "Long run" | "Strength" | "Walking" | "Cycling";
 type Session = { id: string; kind: ActivityKind; date: string; duration: number; distance: number; note: string };
 const nav: { label: Tab; icon: typeof Home }[] = [
   { label: "Overview", icon: Home }, { label: "Activity", icon: Activity },
-  { label: "Focus", icon: Clock3 }, { label: "Recovery", icon: Moon }
+  { label: "Focus", icon: Clock3 }, { label: "Recovery", icon: Moon },
+  { label: "Profile", icon: UserRound }
 ];
 const kinds: ActivityKind[] = ["Outdoor run","Treadmill","Trail run","Track run","Intervals","Tempo run","Recovery run","Long run","Strength","Walking","Cycling"];
 const runKinds: ActivityKind[] = ["Outdoor run","Treadmill","Trail run","Track run","Intervals","Tempo run","Recovery run","Long run"];
@@ -109,6 +112,7 @@ function App() {
 
 function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
   const [tab, setTab] = useState<Tab>("Overview");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [water, setWater] = useState(1800);
   const [focusSeconds, setFocusSeconds] = useState(1500);
   const [focusRunning, setFocusRunning] = useState(false);
@@ -182,14 +186,15 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
     setSessions((items) => items.filter((item) => item.id !== id));
   };
   return <div className="app-shell">
-    <aside className="sidebar">
+    {sidebarOpen && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
+    <aside className={"sidebar " + (sidebarOpen ? "open" : "")}>
       <a className="brand" href="#" onClick={(e) => { e.preventDefault(); setTab("Overview"); }}><span className="brand-mark">V</span><span>VITRA<span className="brand-dot">.</span></span></a>
       <div className="workspace-label">WORKSPACE</div>
-      <nav className="nav-list">{nav.map(({label,icon:Icon}) => <button key={label} className={"nav-item " + (tab===label?"active":"")} onClick={() => setTab(label)}><Icon size={18}/><span>{label}</span>{label==="Activity" && <span className="nav-count">{sessions.length}</span>}</button>)}</nav>
+      <nav className="nav-list">{nav.map(({label,icon:Icon}) => <button key={label} className={"nav-item " + (tab===label?"active":"")} onClick={() => {setTab(label);setSidebarOpen(false);}}><Icon size={18}/><span>{label}</span>{label==="Activity" && <span className="nav-count">{sessions.length}</span>}</button>)}</nav>
       <div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Sparkles size={17}/></div><strong>Make every day count.</strong><p>Your consistency is your superpower.</p><button onClick={() => setNotice("Performance insights are coming soon.")}>Explore insights <ArrowUpRight size={14}/></button></div><button className="nav-item" onClick={onSignOut}><Settings size={18}/><span>{onSignOut?"Sign out":"Settings"}</span></button><div className="profile-mini"><div className="avatar">K</div><div><strong>KAiZER</strong><small>Personal space</small></div><MoreHorizontal size={18}/></div></div>
     </aside>
     <main className="main-content">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className={"api-status " + apiStatus}>{apiStatus==="connected"?<Wifi size={13}/>:<WifiOff size={13}/>} {apiStatus==="checking"?"CHECKING API":apiStatus==="connected"?"API CONNECTED":apiStatus==="offline"?"API OFFLINE":"API URL NEEDED"}</span><span className="date-pill"><CalendarDays size={15}/> {new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</span><button className="icon-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18}/></button><div className="avatar small">K</div></div></header>
+      <header className="topbar"><button className="hamburger-button" aria-label={sidebarOpen ? "Close navigation" : "Open navigation"} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(v => !v)}>{sidebarOpen ? <X size={19}/> : <Menu size={19}/>}</button><div className="breadcrumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className={"api-status " + apiStatus}>{apiStatus==="connected"?<Wifi size={13}/>:<WifiOff size={13}/>} {apiStatus==="checking"?"CHECKING API":apiStatus==="connected"?"API CONNECTED":apiStatus==="offline"?"API OFFLINE":"API URL NEEDED"}</span><span className="date-pill"><CalendarDays size={15}/> {new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</span><button className="icon-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up.")}><Bell size={18}/></button><button className="avatar small avatar-button" aria-label="Open profile" onClick={() => setTab("Profile")}>K</button></div></header>
       <section className="page-wrap">
         <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR PERFORMANCE, IN FOCUS</div><h1>{tab==="Overview"?"Good morning, KAiZER.":tab}</h1><p className="subtitle">{tab==="Overview"?"Small actions. Strong momentum. Let's make today count.":pageSubtitle(tab)}</p></div><button className="outline-button" onClick={() => setNotice("Your weekly report is being prepared.")}><BarChart3 size={16}/> Weekly report <ArrowUpRight size={14}/></button></div>
         {notice && <div className="toast"><Check size={16}/>{notice}<button onClick={() => setNotice("")}>×</button></div>}
@@ -202,6 +207,7 @@ function Dashboard({onSignOut}:{onSignOut?:()=>void}) {
         </>}
         {tab==="Activity" && <ActivityTracker sessions={sessions} onSave={saveSession} onDelete={deleteSession} storageMode={onSignOut ? (isApiConfigured ? "API CLOUD SYNC" : "SUPABASE CLOUD SYNC") : "LOCAL PREVIEW"}/>}
         {tab==="Focus" && <section className="panel focus-page"><div className="panel-icon focus"><TimerReset/></div><div className="eyebrow">DEEP WORK MODE</div><h2>One thing at a time.</h2><p>Give your attention a place to land.</p><div className="large-timer">{timeLabel}</div><div className="focus-controls"><button className="primary-button" onClick={() => setFocusRunning(!focusRunning)}>{focusRunning?"Pause session":<><Play size={15} fill="currentColor"/> Start session</>}</button><button className="outline-button" onClick={() => {setFocusRunning(false);setFocusSeconds(1500);}}>Reset</button></div><div className="timer-presets"><button onClick={() => {setFocusRunning(false);setFocusSeconds(1500);}}>25 / 5 <small>Pomodoro</small></button><button onClick={() => {setFocusRunning(false);setFocusSeconds(3000);}}>50 / 10 <small>Deep work</small></button><button onClick={() => {setFocusRunning(false);setFocusSeconds(900);}}>15 min <small>Quick sprint</small></button></div></section>}
+        {tab==="Profile" && <ProfilePage preview={!onSignOut}/>}
         {tab==="Recovery" && <div className="detail-grid"><section className="panel detail-hero"><div className="panel-icon recovery"><Moon/></div><h2>Recovery is progress.</h2><p>Sleep quality and recovery trends help you understand when to push and when to restore.</p><div className="sleep-score"><strong>86</strong><span>Sleep score · illustrative</span></div></section><section className="panel"><div className="panel-heading"><div><h3>Last night's sleep</h3><p>Example dashboard data</p></div></div><div className="sleep-total">7h 42m</div><div className="sleep-bar"><i/><i/><i/><i/></div><div className="stat-line"><span>Time asleep</span><b>7h 42m</b></div><div className="stat-line"><span>Sleep consistency</span><b>Good</b></div><div className="stat-line"><span>Resting heart rate</span><b>—</b></div><p className="muted-note">Connect Health Connect or HealthKit to import supported recovery metrics.</p></section></div>}
         <footer className="footer"><span>VITRA <b>·</b> PERFORMANCE IS A LIFESTYLE</span><span>Built for consistency <span className="footer-heart">♥</span></span></footer>
       </section>
@@ -247,6 +253,6 @@ function ActivityTracker({sessions,onSave,onDelete,storageMode}:{sessions:Sessio
 function formatTime(s:number){return Math.floor(s/60).toString().padStart(2,"0")+":"+Math.floor(s%60).toString().padStart(2,"0");}
 function formatDuration(s:number){const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return h?h+"h "+m+"m":m?m+"m "+sec+"s":sec+"s";}
 function paceLabel(km:number,seconds:number){if(km<=0)return "";const p=seconds/km;return Math.floor(p/60)+":"+Math.floor(p%60).toString().padStart(2,"0")+" /km";}
-function pageSubtitle(tab:Tab){return ({Activity:"Every rep, route and step adds to the bigger picture.",Focus:"Make room for the work that moves you forward.",Recovery:"Rest well. Adapt. Come back stronger."} as Record<string,string>)[tab]||"";}
+function pageSubtitle(tab:Tab){return ({Activity:"Every rep, route and step adds to the bigger picture.",Focus:"Make room for the work that moves you forward.",Recovery:"Rest well. Adapt. Come back stronger.",Profile:"Your baseline, goals and body metrics — all in one place."} as Record<string,string>)[tab]||"";}
 function Metric({icon,label,value,unit,progress,target,trend}:{icon:React.ReactNode;label:string;value:string;unit:string;progress:number;target:string;trend:string}){return <div className="metric-card"><div className="metric-top"><span className="metric-icon">{icon}</span><span className="metric-trend"><ArrowUpRight size={13}/>{trend}</span></div><div className="metric-label">{label}</div><div className="metric-value">{value}<small>{unit}</small></div><div className="metric-progress"><i style={{width:String(progress)+"%"}}/></div><div className="metric-bottom"><span>Daily goal</span><b>{target}</b></div></div>;}
 export default App;

@@ -17,3 +17,56 @@
 
 /* Live Render API connection indicator */
 .api-status{display:flex;align-items:center;gap:6px;border:1px solid #343434;border-radius:6px;padding:6px 8px;font-size:8px;letter-spacing:.7px;color:#999;white-space:nowrap}.api-status.connected{border-color:#29412b;background:#172019;color:#9bd66b}.api-status.offline{border-color:#4b3028;background:#241a16;color:#f09a6a}.api-status.not-configured{color:#a79a8e}.api-status.checking{color:#d5a16f}@media(max-width:760px){.api-status{font-size:0;padding:7px}.api-status svg{width:15px;height:15px}.top-actions{gap:9px}}
+
+
+/* Profile and responsive hamburger navigation */
+.hamburger-button{display:none;width:36px;height:36px;align-items:center;justify-content:center;border:1px solid #343434;background:#1a1a1a;border-radius:8px;color:#eee;flex-shrink:0}
+.avatar-button{border:0;cursor:pointer}
+.sidebar-scrim{display:none}
+.profile-layout{display:grid;gap:14px}
+.profile-hero{display:flex;align-items:center;gap:16px;padding:20px}
+.profile-avatar-large{width:58px;height:58px;display:grid;place-items:center;flex-shrink:0;border-radius:17px;background:linear-gradient(145deg,#f97316,#a84812);color:#17110d;font:600 25px 'Space Grotesk'}
+.profile-hero h2{font:600 23px 'Space Grotesk';margin:6px 0}
+.profile-hero p{font-size:11px;color:#999;margin:0;line-height:1.6}
+.profile-completion{margin-left:auto;align-self:flex-start;border:1px solid #493222;background:#241b15;color:#e9a06e;border-radius:6px;padding:7px 9px;font-size:8px;letter-spacing:.8px;white-space:nowrap}
+.profile-form{display:grid;gap:14px}
+.profile-panel{padding:21px}
+.profile-section-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:19px;color:#f09a5d}
+.profile-section-heading h3{font:600 18px 'Space Grotesk';color:#f4f1ed;margin:7px 0 4px}
+.profile-section-heading p{font-size:10px;color:#858585;margin:0}
+.profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.profile-field{display:grid;gap:7px;min-width:0}
+.profile-field>span{display:flex;justify-content:space-between;gap:8px;font-size:8px;letter-spacing:1px;color:#a39a92;font-weight:700}
+.profile-field>span small{font-size:8px;color:#d18a58}
+.profile-field input,.profile-field select{width:100%;height:41px;min-width:0;border:1px solid #35312d;background:#141414;border-radius:6px;color:#f4f1ed;padding:0 11px;font:11px 'DM Sans';outline:none}
+.profile-field input:focus,.profile-field select:focus{border-color:#a95d31;box-shadow:0 0 0 3px #f9731612}
+.profile-field input::placeholder{color:#615c57}
+.profile-helper{font-size:9px;line-height:1.6;color:#777;margin:14px 0 0}
+.profile-message{border:1px solid #66462d;background:#2b2119;color:#e8b68f;border-radius:7px;padding:11px 13px;font-size:10px;line-height:1.6}
+.profile-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px 20px}
+.profile-actions>span{font-size:9px;color:#777}
+.profile-actions .primary-button{display:flex;align-items:center;gap:8px}
+.profile-loading{padding:28px;color:#aaa;font-size:12px}
+@media(max-width:760px){
+  .hamburger-button{display:flex}
+  .topbar{display:flex;gap:12px}
+  .breadcrumb{flex:1;min-width:0}
+  .sidebar{position:fixed;z-index:40;left:0;top:0;bottom:0;width:260px;min-height:100dvh;padding:24px 16px;transform:translateX(-105%);transition:transform .24s ease;box-shadow:18px 0 45px #0008}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar .brand>span:last-child,.sidebar .workspace-label,.sidebar .nav-item span,.sidebar .upgrade-card,.sidebar .profile-mini div:nth-child(2),.sidebar .profile-mini>svg,.sidebar .sidebar-bottom>.nav-item span{display:initial}
+  .sidebar .workspace-label{display:block}
+  .sidebar .nav-item{justify-content:flex-start;padding:0 12px}
+  .sidebar .profile-mini{justify-content:flex-start;padding:15px 8px 0}
+  .sidebar .upgrade-card{display:block}
+  .sidebar-scrim{display:block;position:fixed;z-index:39;inset:0;border:0;background:#0009}
+  .profile-hero{align-items:flex-start;flex-wrap:wrap}
+  .profile-completion{margin-left:74px;margin-top:-7px}
+}
+@media(max-width:560px){
+  .profile-grid{grid-template-columns:1fr}
+  .profile-panel{padding:16px}
+  .profile-hero{padding:16px}
+  .profile-hero h2{font-size:20px}
+  .profile-actions{align-items:flex-start;flex-direction:column}
+  .profile-actions .primary-button{width:100%;justify-content:center}
+}
